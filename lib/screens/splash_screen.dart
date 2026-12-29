@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
-import '../services/auth_service.dart';
-import 'home_screen.dart';
 import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -29,21 +27,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   Future<void> _checkInitialAuth() async {
     await Future.delayed(const Duration(milliseconds: 1800));
-    final savedUser = await AuthService.loadSavedUser();
 
     if (!mounted) return;
 
-    if (savedUser != null) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => HomeScreen(user: savedUser)),
-      );
-    } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
-    }
+    // Toujours exiger une authentification (mot de passe ou biométrie) à chaque lancement
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
   }
 
   @override

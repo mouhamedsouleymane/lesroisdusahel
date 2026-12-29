@@ -7,6 +7,7 @@ import '../../models/user_model.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/contact_service.dart';
+import '../../services/push_notification_service.dart';
 import '../widgets/curved_nav_bar.dart';
 import 'dashboards/admin_dashboard.dart';
 import 'dashboards/parent_dashboard.dart';
@@ -21,6 +22,7 @@ import 'features/finances_screen.dart';
 import 'features/grade_entry_screen.dart';
 import 'features/messages_screen.dart';
 import 'features/parent_notifications_screen.dart';
+import '../../services/update_service.dart';
 
 class HomeScreen extends StatefulWidget {
   final UserModel user;
@@ -42,9 +44,17 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _currentUser = widget.user;
+    PushNotificationService.initialize(
+      onNotificationTap: () {
+        if (mounted) {
+          setState(() => _currentTabIndex = 3);
+        }
+      },
+    );
     _checkLiveRole();
     _checkIncomingMessages(isInitial: true);
     _startAutoSync();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) { UpdateService.checkForUpdate(context: context); } });
   }
 
   void _startAutoSync() {
@@ -71,7 +81,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Map<String, dynamic>? newestIncomingMsg;
           for (final item in list) {
             final map = Map<String, dynamic>.from(item as Map);
-            final bool isIncoming = (_currentUser.role == UserRole.parent ||
+            final bool isIncoming =
+                (_currentUser.role == UserRole.parent ||
                     _currentUser.role == UserRole.student)
                 ? map['is_from_school'] == true
                 : map['is_from_school'] == false;
@@ -90,6 +101,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
           if (isInitial) {
             _lastNotifiedMessageId = newestIncomingId ?? 0;
+            // Si un message non lu de l'école est présent dès l'ouverture, déclencher la bannière d'alerte
+            if (unread > 0 && newestIncomingMsg != null && newestIncomingMsg['is_read'] == false) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _triggerInstantNotificationBanner(newestIncomingMsg!);
+                }
+              });
+            }
           } else if (newestIncomingId != null &&
               _lastNotifiedMessageId != null &&
               newestIncomingId > _lastNotifiedMessageId!) {
@@ -107,8 +126,20 @@ class _HomeScreenState extends State<HomeScreen> {
     SystemSound.play(SystemSoundType.alert);
     HapticFeedback.mediumImpact();
 
+    final int msgId =
+        (msg['id'] as num?)?.toInt() ??
+        DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final String subject = msg['subject']?.toString() ?? 'Nouveau message';
     final String body = msg['body']?.toString() ?? '';
+    final String category = msg['category']?.toString() ?? 'Information';
+
+    // Déclencher également la vraie notification Push système (Barre d'état & Écran verrouillé Android/iOS)
+    PushNotificationService.showSystemPushNotification(
+      id: msgId,
+      title: subject,
+      body: body,
+      category: category,
+    );
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -156,10 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     body,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                    ),
+                    style: const TextStyle(color: Colors.white, fontSize: 11.5),
                   ),
                 ],
               ),
@@ -197,7 +225,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    if (updated != null && (updated.role != _currentUser.role || updated.name != _currentUser.name)) {
+    if (updated != null &&
+        (updated.role != _currentUser.role ||
+            updated.name != _currentUser.name)) {
       setState(() {
         _currentUser = updated;
       });
@@ -258,10 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: Colors.white, width: 1.5),
                     ),
                     child: ClipOval(
                       child: Image.asset(
@@ -316,7 +343,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => (_currentUser.role == UserRole.parent ||
+                            builder: (_) =>
+                                (_currentUser.role == UserRole.parent ||
                                     _currentUser.role == UserRole.student)
                                 ? const ParentNotificationsScreen()
                                 : const MessagesScreen(),
@@ -400,7 +428,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Image.asset(
                                   'assets/images/logo_roi.jpeg',
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Icon(
+                                  errorBuilder: (_, _, _) => const Icon(
                                     Icons.school,
                                     color: AppTheme.primaryPurple,
                                     size: 30,
@@ -687,9 +715,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => Scaffold(
-                            body: ProfileScreen(user: _currentUser),
-                          ),
+                          builder: (_) =>
+                              Scaffold(body: ProfileScreen(user: _currentUser)),
                         ),
                       );
                     },
@@ -838,13 +865,10 @@ class _HomeScreenState extends State<HomeScreen> {
         currentIndex: _currentTabIndex,
         onTap: (index) => setState(() => _currentTabIndex = index),
         items: [
-          const CurvedNavItem(
-            icon: Icons.home_rounded,
-            label: 'Accueil',
-          ),
+          const CurvedNavItem(icon: Icons.home_rounded, label: 'Accueil'),
           const CurvedNavItem(
             icon: Icons.access_time_rounded,
-            label: 'Horaires',
+            label: 'Emplois',
           ),
           const CurvedNavItem(
             icon: Icons.pie_chart_outline_rounded,
@@ -860,3 +884,4 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+

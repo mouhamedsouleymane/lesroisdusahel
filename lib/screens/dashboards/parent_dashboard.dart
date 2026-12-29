@@ -498,7 +498,9 @@ class _ActiveChildSummaryCard extends StatelessWidget {
             children: [
               _MetricColumn(
                 value: averageShort,
-                label: 'Moyenne /20',
+                label: (cycle.toLowerCase().contains('primaire') || cycle.toLowerCase().contains('maternelle'))
+                    ? 'Moyenne /10'
+                    : 'Moyenne /20',
               ),
               Container(width: 1, height: 28, color: AppTheme.borderLight),
               _MetricColumn(

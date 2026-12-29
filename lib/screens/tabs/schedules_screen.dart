@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../models/user_model.dart';
 import '../../services/api_service.dart';
+import '../features/attendance_screen.dart';
+import '../features/grade_entry_screen.dart';
 
 class SchedulesScreen extends StatefulWidget {
   final UserModel user;
@@ -25,7 +27,12 @@ class _SchedulesScreenState extends State<SchedulesScreen> with SingleTickerProv
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: _days.length, vsync: this);
+    final int todayIdx = (DateTime.now().weekday - 1).clamp(0, _days.length - 1);
+    _tabController = TabController(
+      length: _days.length,
+      vsync: this,
+      initialIndex: todayIdx,
+    );
     _fetchSchedules(isInitial: true);
     // Synchronisation automatique toutes les 10 secondes
     _syncTimer = Timer.periodic(const Duration(seconds: 10), (_) {
@@ -68,10 +75,11 @@ class _SchedulesScreenState extends State<SchedulesScreen> with SingleTickerProv
                 'time': (e['start_time'] != null && e['end_time'] != null)
                     ? '${e['start_time'].toString().substring(0, 5)} - ${e['end_time'].toString().substring(0, 5)}'
                     : '08:00 - 10:00',
+                'class_id': e['class_id'] as int?,
+                'subject_id': e['subject_id'] as int?,
                 'subject': e['subject_name']?.toString() ?? 'Matière',
                 'class': e['class_name']?.toString() ?? 'Classe',
                 'teacher': e['teacher_name']?.toString() ?? 'Enseignant',
-                'room': e['room']?.toString() ?? 'Salle',
               }).toList();
             });
           }
@@ -243,18 +251,77 @@ class _SchedulesScreenState extends State<SchedulesScreen> with SingleTickerProv
                                                 ],
                                               ),
                                               const SizedBox(height: 6),
-                                              Row(
-                                                children: [
-                                                  const Icon(Icons.meeting_room, size: 14, color: AppTheme.textMuted),
-                                                  const SizedBox(width: 4),
-                                                  Text(c['room'] ?? '', style: const TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 4),
                                               Text(
                                                 c['teacher'] ?? '',
                                                 style: const TextStyle(fontSize: 12, color: AppTheme.accentGoldDark, fontWeight: FontWeight.w600),
                                               ),
+                                              if (widget.user.role == UserRole.teacher || widget.user.role == UserRole.admin) ...[
+                                                const SizedBox(height: 10),
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: InkWell(
+                                                        onTap: () => Navigator.push(
+                                                          context,
+                                                          MaterialPageRoute(
+                                                            builder: (_) => AttendanceScreen(
+                                                              initialClassId: c['class_id'] as int?,
+                                                              initialSubjectId: c['subject_id'] as int?,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        borderRadius: BorderRadius.circular(8),
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(vertical: 6),
+                                                          decoration: BoxDecoration(
+                                                            color: AppTheme.primaryPurple,
+                                                            borderRadius: BorderRadius.circular(8),
+                                                          ),
+                                                          child: const Row(
+                                                            mainAxisAlignment: MainAxisAlignment.center,
+                                                            children: [
+                                                              Icon(Icons.checklist_rtl_rounded, size: 14, color: AppTheme.accentGoldLight),
+                                                              SizedBox(width: 4),
+                                                              Text('Faire l\'appel', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Expanded(
+                                                      child: InkWell(
+                                                        onTap: () => Navigator.push(
+                                                          context,
+                                                          MaterialPageRoute(
+                                                            builder: (_) => GradeEntryScreen(
+                                                              initialClassId: c['class_id'] as int?,
+                                                              initialSubjectId: c['subject_id'] as int?,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        borderRadius: BorderRadius.circular(8),
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(vertical: 6),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(0xFFFEF3C7),
+                                                            borderRadius: BorderRadius.circular(8),
+                                                            border: Border.all(color: AppTheme.accentGold),
+                                                          ),
+                                                          child: const Row(
+                                                            mainAxisAlignment: MainAxisAlignment.center,
+                                                            children: [
+                                                              Icon(Icons.edit_note_rounded, size: 14, color: AppTheme.primaryPurple),
+                                                              SizedBox(width: 4),
+                                                              Text('Saisir notes', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.primaryPurple)),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),

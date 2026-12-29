@@ -13,7 +13,7 @@ class LesRoisDuSahelApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Les Rois du Sahel',
+      title: 'Rois Du Sahel',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: const SplashScreen(),

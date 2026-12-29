@@ -288,7 +288,7 @@ class _ReportCardsScreenState extends State<ReportCardsScreen> {
                                 const Text('Moyenne Générale', style: TextStyle(color: Colors.white70, fontSize: 11)),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${activeCard['general_average'] ?? 0} / 20',
+                                  '${activeCard['general_average'] ?? 0} / ${(activeCard['grading_scale'] as num?)?.toInt() ?? (((activeCard['cycle']?.toString() ?? '').toLowerCase().contains('primaire') || (activeCard['cycle']?.toString() ?? '').toLowerCase().contains('maternelle')) ? 10 : 20)}',
                                   style: const TextStyle(color: AppTheme.accentGold, fontSize: 24, fontWeight: FontWeight.w900),
                                 ),
                               ],
@@ -313,7 +313,7 @@ class _ReportCardsScreenState extends State<ReportCardsScreen> {
                                   const Text('Moy. Classe', style: TextStyle(color: Colors.white70, fontSize: 11)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${activeCard['class_average']} / 20',
+                                    '${activeCard['class_average']} / ${(activeCard['grading_scale'] as num?)?.toInt() ?? (((activeCard['cycle']?.toString() ?? '').toLowerCase().contains('primaire') || (activeCard['cycle']?.toString() ?? '').toLowerCase().contains('maternelle')) ? 10 : 20)}',
                                     style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
                                   ),
                                 ],
@@ -398,7 +398,9 @@ class _ReportCardsScreenState extends State<ReportCardsScreen> {
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
-                                      avgNum != null ? '${avgNum.toStringAsFixed(2)} /20' : '-',
+                                      avgNum != null
+                                          ? '${avgNum.toStringAsFixed(2)} /${(activeCard['grading_scale'] as num?)?.toInt() ?? (((activeCard['cycle']?.toString() ?? '').toLowerCase().contains('primaire') || (activeCard['cycle']?.toString() ?? '').toLowerCase().contains('maternelle')) ? 10 : 20)}'
+                                          : '-',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 13,

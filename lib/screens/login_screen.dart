@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/biometric_service.dart';
+import '../widgets/app_toast.dart';
+import '../services/update_service.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -16,6 +19,50 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _canUseBiometric = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkBiometricAvailability();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) { UpdateService.checkForUpdate(context: context); } });
+  }
+
+  Future<void> _checkBiometricAvailability() async {
+    final enabled = await BiometricService.isBiometricEnabled();
+    final savedLogin = await AuthService.getSavedLogin();
+    final savedPassword = await AuthService.getSavedPassword();
+
+    if (mounted) {
+      setState(() {
+        _canUseBiometric = enabled && savedLogin != null && savedPassword != null;
+        if (savedLogin != null && _emailController.text.isEmpty) {
+          _emailController.text = savedLogin;
+        }
+        if (savedPassword != null && _passwordController.text.isEmpty) {
+          _passwordController.text = savedPassword;
+        }
+      });
+    }
+  }
+
+  Future<void> _handleBiometricLogin() async {
+    setState(() => _isLoading = true);
+    final result = await AuthService.loginWithBiometrics();
+    setState(() => _isLoading = false);
+
+    if (!mounted) return;
+
+    if (result['success'] == true && result['user'] != null) {
+      AppToast.showSuccess(context, 'Connexion biométrique réussie !');
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => HomeScreen(user: result['user'] as UserModel)),
+      );
+    } else {
+      AppToast.showError(context, result['message'] ?? 'Échec de la connexion biométrique.');
+    }
+  }
 
   @override
   void reassemble() {
@@ -38,10 +85,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Veuillez renseigner votre adresse email ou numéro et votre mot de passe.'),
-        ),
+      AppToast.showWarning(
+        context,
+        'Veuillez renseigner votre adresse email ou numéro et votre mot de passe.',
       );
       return;
     }
@@ -60,11 +106,9 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (_) => HomeScreen(user: result['user'] as UserModel)),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result['message'] ?? 'Erreur de connexion.'),
-          backgroundColor: Colors.red.shade800,
-        ),
+      AppToast.showError(
+        context,
+        result['message'] ?? 'Erreur de connexion.',
       );
     }
   }
@@ -188,6 +232,26 @@ class _LoginScreenState extends State<LoginScreen> {
                               : const Text('Se connecter'),
                         ),
                       ),
+                      if (_canUseBiometric) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.primaryPurple,
+                              side: const BorderSide(color: AppTheme.primaryPurple, width: 1.5),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            icon: const Icon(Icons.fingerprint_rounded, size: 22),
+                            label: const Text(
+                              'Connexion par Empreinte / Face ID',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                            ),
+                            onPressed: _isLoading ? null : _handleBiometricLogin,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -226,7 +290,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const Wrap(
+                    Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 8,
                       runSpacing: 8,
@@ -234,14 +298,32 @@ class _LoginScreenState extends State<LoginScreen> {
                         _PortalBadgePill(
                           icon: Icons.admin_panel_settings_outlined,
                           label: 'Administration',
+                          onTap: () {
+                            setState(() {
+                              _emailController.text = 'admin@roisdusahel.ne';
+                              _passwordController.text = 'Admin@2025!';
+                            });
+                          },
                         ),
                         _PortalBadgePill(
                           icon: Icons.co_present_outlined,
                           label: 'Enseignant',
+                          onTap: () {
+                            setState(() {
+                              _emailController.text = 'ali.oumarou@roisdusahel.ne';
+                              _passwordController.text = 'password';
+                            });
+                          },
                         ),
                         _PortalBadgePill(
                           icon: Icons.family_restroom_outlined,
                           label: 'Parent',
+                          onTap: () {
+                            setState(() {
+                              _emailController.text = 'parent.96123456@roisdusahel.ne';
+                              _passwordController.text = 'password';
+                            });
+                          },
                         ),
                       ],
                     ),
@@ -259,58 +341,65 @@ class _LoginScreenState extends State<LoginScreen> {
 class _PortalBadgePill extends StatelessWidget {
   final IconData icon;
   final String label;
+  final VoidCallback? onTap;
 
   const _PortalBadgePill({
     required this.icon,
     required this.label,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(
-          color: AppTheme.accentGold.withValues(alpha: 0.55),
-          width: 1.2,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(30),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(
+            color: AppTheme.accentGold.withValues(alpha: 0.55),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.primaryPurple.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primaryPurple.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: AppTheme.accentGold.withValues(alpha: 0.16),
-              shape: BoxShape.circle,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppTheme.accentGold.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 13,
+                color: AppTheme.primaryPurple,
+              ),
             ),
-            child: Icon(
-              icon,
-              size: 13,
-              color: AppTheme.primaryPurple,
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.primaryPurple,
+                letterSpacing: 0.2,
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.primaryPurple,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
+
